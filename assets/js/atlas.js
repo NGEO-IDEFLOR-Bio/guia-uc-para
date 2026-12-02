@@ -866,7 +866,7 @@ async function initProfileMap(uc) {
     center: [-4.6, -52.0],
     zoom: 5.2,
     minZoom: 4,
-    maxZoom: 12,
+    maxZoom: 14,
     zoomControl: true,
     scrollWheelZoom: false,
     preferCanvas: true,
@@ -893,24 +893,35 @@ async function initProfileMap(uc) {
       style: () => ({ color: stateColor(), weight: 1, opacity: 0.7, fill: false, interactive: false }),
     }).addTo(map);
 
+    let selectedLayer = null;
     state.profileSlug = uc.slug;
     state.profileGeoLayer = L.geoJSON(atlas, {
       style: (feature) => profileStyleFor(feature.properties, uc.slug),
       onEachFeature: (feature, layer) => {
         if (feature.properties.slug === uc.slug) {
+          selectedLayer = layer;
           layer.bindTooltip(esc(feature.properties.shortName), { sticky: true, className: 'uc-tooltip' });
         }
       },
     }).addTo(map);
 
-    const bounds = state.profileStateLayer.getBounds().isValid()
-      ? state.profileStateLayer.getBounds()
-      : map.getBounds();
+    if (selectedLayer) selectedLayer.bringToFront();
+
+    const selectedBounds = selectedLayer?.getBounds?.();
+    const hasSelectedBounds = selectedBounds?.isValid?.();
+    const bounds = hasSelectedBounds
+      ? selectedBounds
+      : (state.profileStateLayer.getBounds().isValid()
+        ? state.profileStateLayer.getBounds()
+        : map.getBounds());
+    const fitOpts = hasSelectedBounds
+      ? { padding: [24, 24], maxZoom: 13, animate: false }
+      : { padding: [10, 10], animate: false };
     map.invalidateSize();
-    map.fitBounds(bounds, { padding: [10, 10], animate: false });
+    map.fitBounds(bounds, fitOpts);
     setTimeout(() => {
       map.invalidateSize();
-      map.fitBounds(bounds, { padding: [10, 10], animate: false });
+      map.fitBounds(bounds, fitOpts);
     }, 120);
 
     const loading = $('#profileMapLoading');
